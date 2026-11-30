@@ -70,9 +70,7 @@ class DynamicLoadProfileEstimatorTest {
 
         final String learned = f.estimator.toJsonConfig(f.individual);
         final Configuration configuration = new Configuration();
-        // The written configuration names the network load "net"; Wayang reads "network".
-        configuration.setProperty(KEY, learned.substring(learned.indexOf('{'))
-                .replace("\\\n", "").replace("\"net\":", "\"network\":"));
+        configuration.setProperty(KEY, learned.substring(learned.indexOf('{')).replace("\\\n", ""));
         final LoadProfile written = LoadProfileEstimators.createFromSpecification(KEY, configuration).estimate(CONTEXT);
 
         assertEquals(internal.getCpuUsage().getLowerEstimate(), written.getCpuUsage().getLowerEstimate());
