@@ -98,6 +98,12 @@
             <artifactId>commons-lang3</artifactId>
             <version>3.18.0</version>
         </dependency>
+        <!-- Avro (via wayang-java) would bring jackson-core 2.14.3, too old for jackson-databind ${jackson.version}. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>${jackson.version}</version>
+        </dependency>
 
     </dependencies>
     <profiles>
