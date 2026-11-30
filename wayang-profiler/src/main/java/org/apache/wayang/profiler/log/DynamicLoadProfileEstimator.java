@@ -98,11 +98,12 @@ public class DynamicLoadProfileEstimator implements LoadProfileEstimator {
 
     @Override
     public LoadProfile estimate(EstimationContext estimationContext) {
+        // LoadProfile takes (cpu, ram, network, disk).
         return new LoadProfile(
                 this.cpuEstimator.calculate(estimationContext),
                 this.ramEstimator.calculate(estimationContext),
-                this.diskEstimator.calculate(estimationContext),
-                this.networkEstimator.calculate(estimationContext)
+                this.networkEstimator.calculate(estimationContext),
+                this.diskEstimator.calculate(estimationContext)
         );
     }
 
