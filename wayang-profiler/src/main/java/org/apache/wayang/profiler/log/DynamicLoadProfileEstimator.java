@@ -137,7 +137,7 @@ public class DynamicLoadProfileEstimator implements LoadProfileEstimator {
         sb.append(" \"cpu\":\"").append(this.cpuEstimator.toMathEx(individual)).append("\",\\\n");
         sb.append(" \"ram\":\"").append(this.ramEstimator.toMathEx(individual)).append("\",\\\n");
         sb.append(" \"disk\":\"").append(this.diskEstimator.toMathEx(individual)).append("\",\\\n");
-        sb.append(" \"net\":\"").append(this.networkEstimator.toMathEx(individual)).append("\",\\\n");
+        sb.append(" \"network\":\"").append(this.networkEstimator.toMathEx(individual)).append("\",\\\n");
         sb.append(" \"p\":0.9\\\n");
         sb.append("}");
         return sb.toString();
