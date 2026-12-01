@@ -51,8 +51,17 @@ public class Spatial {
      */
     private static final String DEFAULT_CONFIG_FILE = "wayang-spatial-defaults.properties";
 
-    private static void loadDefaults(Configuration configuration) {
-        configuration.load(ReflectionUtils.loadResource(DEFAULT_CONFIG_FILE));
+    private static boolean defaultsLoaded = false;
+
+    /**
+     * Loads the profiles into the default configuration, as the platforms do, so that a user's
+     * configuration file (e.g., {@code wayang.properties}) overrides them.
+     */
+    private static synchronized void loadDefaults() {
+        if (!defaultsLoaded) {
+            Configuration.getDefaultConfiguration().load(ReflectionUtils.loadResource(DEFAULT_CONFIG_FILE));
+            defaultsLoaded = true;
+        }
     }
 
     /**
@@ -81,7 +90,7 @@ public class Spatial {
 
         @Override
         public void setProperties(Configuration configuration) {
-            loadDefaults(configuration);
+            loadDefaults();
         }
     };
 
@@ -117,7 +126,7 @@ public class Spatial {
 
         @Override
         public void setProperties(Configuration configuration) {
-            loadDefaults(configuration);
+            loadDefaults();
         }
     };
 
@@ -152,7 +161,7 @@ public class Spatial {
 
         @Override
         public void setProperties(Configuration configuration) {
-            loadDefaults(configuration);
+            loadDefaults();
         }
     };
 
@@ -187,7 +196,7 @@ public class Spatial {
 
         @Override
         public void setProperties(Configuration configuration) {
-            loadDefaults(configuration);
+            loadDefaults();
         }
     };
 
