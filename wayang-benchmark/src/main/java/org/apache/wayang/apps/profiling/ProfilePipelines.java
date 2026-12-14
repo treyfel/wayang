@@ -27,9 +27,11 @@ import org.apache.wayang.basic.operators.GlobalReduceOperator;
 import org.apache.wayang.basic.operators.JoinOperator;
 import org.apache.wayang.basic.operators.LocalCallbackSink;
 import org.apache.wayang.basic.operators.MapOperator;
+import org.apache.wayang.basic.operators.ParquetSource;
 import org.apache.wayang.basic.operators.ReduceByOperator;
 import org.apache.wayang.basic.operators.SortOperator;
 import org.apache.wayang.basic.operators.TextFileSource;
+import org.apache.wayang.basic.operators.UnionAllOperator;
 import org.apache.wayang.basic.types.RecordType;
 import org.apache.wayang.core.api.Configuration;
 import org.apache.wayang.core.api.WayangContext;
@@ -53,9 +55,11 @@ import java.util.Collection;
 
 /**
  * The profiling pipelines S01-S16 of guides/cost-profiling.md, ending in a count instead of a table sink.
+ * Two more cover Parquet input on Java and Spark: S17 reads a file, S18 the union of reading it twice.
  * <p>
  * Args: {@code <ignored> <S01..S16> <java|spark> <orders-file-url> <customers-file-url>} or
- * {@code <ignored> <S01..S16> postgres <orders-table> <customers-table> <host> <database>}.
+ * {@code <ignored> <S01..S16> postgres <orders-table> <customers-table> <host> <database>} or
+ * {@code <ignored> <S17|S18> <java|spark> <orders-parquet-url>}.
  */
 public class ProfilePipelines {
 
@@ -68,7 +72,7 @@ public class ProfilePipelines {
         final String plan = args[1];
         final String platform = args[2];
         final String orders = args[3];
-        final String customers = args[4];
+        final String customers = args.length > 4 ? args[4] : null;
         final boolean postgres = platform.equals("postgres");
 
         final Configuration configuration = new Configuration();
@@ -136,7 +140,9 @@ public class ProfilePipelines {
                     this.sort(2));
             case "S16" -> this.then(this.then(this.join(this.orders()), this.map(PipelineFunctions.TIER_AMOUNT)),
                     this.reduceBy(PipelineFunctions.TIER, String.class, 1));
-            default -> throw new IllegalArgumentException("Unknown plan " + plan + ", expected S01..S16");
+            case "S17" -> this.parquetOrders();
+            case "S18" -> this.union(this.parquetOrders(), this.parquetOrders());
+            default -> throw new IllegalArgumentException("Unknown plan " + plan + ", expected S01..S18");
         };
     }
 
@@ -147,6 +153,20 @@ public class ProfilePipelines {
 
     private Operator orders() {
         return this.source(this.orders, ORDER_COLUMNS, PipelineFunctions.PARSE_ORDER);
+    }
+
+    private Operator parquetOrders() {
+        if (this.fallback != null) {
+            throw new IllegalArgumentException("Postgres cannot read Parquet files.");
+        }
+        return this.on(ParquetSource.create(this.orders, ORDER_COLUMNS));
+    }
+
+    private Operator union(Operator left, Operator right) {
+        final UnionAllOperator<Record> union = this.on(new UnionAllOperator<>(Record.class));
+        left.connectTo(0, union, 0);
+        right.connectTo(0, union, 1);
+        return union;
     }
 
     private Operator source(String input, String[] columns, SerializableFunction<String, Record> parse) {
