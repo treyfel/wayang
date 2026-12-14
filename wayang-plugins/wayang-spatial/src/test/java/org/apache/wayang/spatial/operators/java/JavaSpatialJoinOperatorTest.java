@@ -33,15 +33,19 @@ import org.apache.wayang.java.channels.StreamChannel;
 import org.apache.wayang.java.execution.JavaExecutor;
 import org.apache.wayang.java.platform.JavaPlatform;
 import org.apache.wayang.spatial.data.WayangGeometry;
+import org.apache.wayang.spatial.function.JtsSpatialPredicate;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -190,5 +194,59 @@ class JavaSpatialJoinOperatorTest {
         List<Tuple2<String, String>> result =
                 outputs[0].<Tuple2<String, String>>provideStream().collect(Collectors.toList());
         assertEquals(2, result.size());
+    }
+
+    /**
+     * The estimates decide which input is indexed, and the predicate which geometries are prepared. Neither may change
+     * the result.
+     */
+    @Test
+    void testResultDoesNotDependOnIndexedInput() {
+        final List<String> left = Arrays.asList(
+                "POLYGON ((0 0, 4 0, 4 1, 1 1, 1 4, 0 4, 0 0))",
+                "POLYGON ((0.2 0.2, 0.8 0.2, 0.8 0.8, 0.2 0.8, 0.2 0.2))",
+                "POLYGON ((4 0, 5 0, 5 1, 4 1, 4 0))",
+                "POINT (0.5 0.5)", "POINT (2 0)", "POINT (2 2)", "POINT (9 9)",
+                "LINESTRING (0.5 0.5, 2 2)", "LINESTRING (0 0, 4 0)");
+        final List<String> right = Arrays.asList(
+                "POLYGON ((0 0, 4 0, 4 4, 0 4, 0 0))",
+                "POLYGON ((0 0, 4 0, 4 1, 1 1, 1 4, 0 4, 0 0))",
+                "POLYGON ((0.4 0.4, 0.6 0.4, 0.6 0.6, 0.4 0.6, 0.4 0.4))",
+                "POLYGON ((3 0.5, 5 0.5, 5 2, 3 2, 3 0.5))",
+                "POINT (0.5 0.5)", "POINT (2 2)", "LINESTRING (0 2, 4 0)");
+
+        for (SpatialPredicate predicate : SpatialPredicate.values()) {
+            final JtsSpatialPredicate jtsPredicate = JtsSpatialPredicate.of(predicate);
+            final Set<String> expected = new HashSet<>();
+            for (String l : left) {
+                for (String r : right) {
+                    if (jtsPredicate.test(WayangGeometry.fromStringInput(l).getGeometry(),
+                            WayangGeometry.fromStringInput(r).getGeometry())) {
+                        expected.add(l + " | " + r);
+                    }
+                }
+            }
+            assertFalse(expected.isEmpty(), () -> "No matches for " + predicate);
+
+            for (long[] estimates : new long[][]{{10, 1000}, {1000, 10}}) {
+                final JavaSpatialJoinOperator<String, String> joinOp = new JavaSpatialJoinOperator<>(
+                        WayangGeometry::fromStringInput, WayangGeometry::fromStringInput,
+                        String.class, String.class, predicate);
+                final OptimizationContext.OperatorContext operatorContext = createOperatorContext(joinOp);
+                for (int i = 0; i < 2; i++) {
+                    operatorContext.setInputCardinality(i, new CardinalityEstimate(estimates[i], estimates[i], 1));
+                }
+                final JavaChannelInstance[] inputs = {
+                        createStreamChannelInstance(left.stream()), createStreamChannelInstance(right.stream())};
+                final JavaChannelInstance[] outputs = {createStreamChannelInstance()};
+                joinOp.evaluate(inputs, outputs, createExecutor(), operatorContext);
+
+                final List<String> actual = outputs[0].<Tuple2<String, String>>provideStream()
+                        .map(pair -> pair.field0 + " | " + pair.field1)
+                        .collect(Collectors.toList());
+                assertEquals(expected, new HashSet<>(actual), () -> predicate + " with " + Arrays.toString(estimates));
+                assertEquals(expected.size(), actual.size(), () -> "Duplicates for " + predicate);
+            }
+        }
     }
 }

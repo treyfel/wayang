@@ -80,6 +80,24 @@ public enum JtsSpatialPredicate {
     }
 
     /**
+     * @return the predicate that holds for {@code (b, a)} exactly if this one holds for {@code (a, b)}
+     */
+    public JtsSpatialPredicate converse() {
+        return switch (this) {
+            case CONTAINS -> WITHIN;
+            case WITHIN -> CONTAINS;
+            case INTERSECTS, TOUCHES, OVERLAPS, CROSSES, EQUALS -> this;
+        };
+    }
+
+    /**
+     * @return whether {@link #against(Geometry)} prepares the reference geometry
+     */
+    public boolean isPreparable() {
+        return this == INTERSECTS || this == WITHIN;
+    }
+
+    /**
      * Fixes the reference geometry of {@link #test(Geometry, Geometry)}, preparing it where JTS can speed up
      * the predicate (it indexes the reference's edges once instead of per candidate). The result is the same
      * as calling {@link #test(Geometry, Geometry)} with that reference.

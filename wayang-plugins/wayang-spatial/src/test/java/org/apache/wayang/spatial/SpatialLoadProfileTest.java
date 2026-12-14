@@ -116,8 +116,16 @@ class SpatialLoadProfileTest {
     void joinCostGrowsSuperlinearlyWithIndexedSide() {
         final JavaSpatialJoinOperator<SpatialGeometry, SpatialGeometry> join = new JavaSpatialJoinOperator<>(JOIN);
         final long small = cpu(estimate(join, new long[]{1_000, 1_000}, new long[]{0}));
-        final long large = cpu(estimate(join, new long[]{1_000, 1_000_000}, new long[]{0}));
+        final long large = cpu(estimate(join, new long[]{1_000_000, 1_000_000}, new long[]{0}));
         assertTrue(large > 1_000 * (small - 1_000_000), "Index build should be n log n in the indexed input");
+    }
+
+    @Test
+    void javaJoinCostDoesNotDependOnInputOrder() {
+        final JavaSpatialJoinOperator<SpatialGeometry, SpatialGeometry> join = new JavaSpatialJoinOperator<>(JOIN);
+        final long[] out = {5_000};
+        assertEquals(cpu(estimate(join, new long[]{1_000, 1_000_000}, out)),
+                cpu(estimate(join, new long[]{1_000_000, 1_000}, out)), "The join should index the smaller input");
     }
 
     @Test
