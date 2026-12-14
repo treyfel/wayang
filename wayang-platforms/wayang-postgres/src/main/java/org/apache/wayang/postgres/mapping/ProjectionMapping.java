@@ -49,14 +49,25 @@ public class ProjectionMapping implements Mapping {
     private SubplanPattern createSubplanPattern() {
         OperatorPattern<MapOperator<Record, Record>> operatorPattern = new OperatorPattern<>(
                 "projection",
-                new MapOperator<>(
+                new MapOperator<Record, Record>(
                         null,
-                        DataSetType.createDefault(Record.class),
+                        DataSetType.createDefaultUnchecked(Void.class),
                         DataSetType.createDefault(Record.class)),
                 false)
                 .withAdditionalTest(op -> op.getFunctionDescriptor() instanceof ProjectionDescriptor)
+                .withAdditionalTest(ProjectionMapping::isSqlProjection)
                 .withAdditionalTest(op -> op.getNumInputs() == 1); // No broadcasts.
         return SubplanPattern.createSingleton(operatorPattern);
+    }
+
+    /**
+     * Besides projections of {@link Record}s, accepts those that follow a join, whose output is typed as a tuple
+     * although SQL yields flat rows. They need several columns: with a single one, they may as well pick a field of
+     * the tuple itself (e.g., {@code field0}), which is not a column.
+     */
+    private static boolean isSqlProjection(MapOperator<?, ?> operator) {
+        return Record.class.isAssignableFrom(operator.getInputType().getDataUnitType().getTypeClass())
+                || ((ProjectionDescriptor<?, ?>) operator.getFunctionDescriptor()).getFieldNames().size() > 1;
     }
 
     private ReplacementSubplanFactory createReplacementSubplanFactory() {
