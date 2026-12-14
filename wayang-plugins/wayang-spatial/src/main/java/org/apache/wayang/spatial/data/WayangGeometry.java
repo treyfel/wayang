@@ -86,6 +86,25 @@ public class WayangGeometry implements SpatialGeometry {
         return wg;
     }
 
+    /**
+     * Create WayangGeometry from WKB or EWKB bytes, e.g. a geometry column of a Parquet file.
+     * The bytes are parsed right away and not kept; an EWKB SRID is preserved.
+     *
+     * @param wkb the WKB bytes
+     * @return WayangGeometry instance
+     * @throws IllegalArgumentException if the bytes are {@code null} or not valid WKB
+     */
+    public static WayangGeometry fromWKB(byte[] wkb) {
+        if (wkb == null) {
+            throw new IllegalArgumentException("WKB must not be null.");
+        }
+        try {
+            return fromGeometry(new WKBReader().read(wkb));
+        } catch (ParseException e) {
+            throw new IllegalArgumentException("Failed to parse WKB.", e);
+        }
+    }
+
     public static WayangGeometry fromGeoJson(String geoJson) {
         WayangGeometry wg = new WayangGeometry();
         wg.data.put("geojson", geoJson);

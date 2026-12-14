@@ -20,6 +20,7 @@ package org.apache.wayang.spatial.data;
 
 import org.junit.Test;
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.PrecisionModel;
@@ -27,6 +28,8 @@ import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.io.WKBReader;
 import org.locationtech.jts.io.WKBWriter;
 import org.locationtech.jts.io.WKTWriter;
+
+import java.util.Arrays;
 
 import static org.junit.Assert.*;
 
@@ -300,5 +303,34 @@ public class WayangGeometryTest {
         } catch (org.locationtech.jts.io.ParseException e) {
             throw new AssertionError(e);
         }
+    }
+
+    @Test
+    public void testFromWKBBytes() {
+        Geometry polygon = gf.toGeometry(new Envelope(0, 2, 0, 1));
+
+        WayangGeometry wGeometry = WayangGeometry.fromWKB(new WKBWriter().write(polygon));
+
+        assertTrue(polygon.equalsExact(wGeometry.getGeometry()));
+        assertEquals(0, wGeometry.getSrid());
+    }
+
+    @Test
+    public void testFromWKBBytesKeepsEwkbSrid() {
+        Point point = gf.createPoint(new Coordinate(1.0, 2.0));
+        point.setSRID(4326);
+
+        WayangGeometry wGeometry = WayangGeometry.fromWKB(new WKBWriter(2, true).write(point));
+
+        assertEquals(4326, wGeometry.getSrid());
+    }
+
+    @Test
+    public void testFromWKBRejectsInvalidBytes() {
+        assertThrows(IllegalArgumentException.class, () -> WayangGeometry.fromWKB(null));
+        assertThrows(IllegalArgumentException.class, () -> WayangGeometry.fromWKB(new byte[0]));
+        // A point cut off in the middle of its coordinates.
+        byte[] truncated = Arrays.copyOf(new WKBWriter().write(gf.createPoint(new Coordinate(1.0, 2.0))), 12);
+        assertThrows(IllegalArgumentException.class, () -> WayangGeometry.fromWKB(truncated));
     }
 }
