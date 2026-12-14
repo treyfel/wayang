@@ -83,6 +83,11 @@ public class SparkExecutor extends PushExecutorTemplate {
      */
     private int numActions = 0;
 
+    /**
+     * Time spent in lazily executed {@link ExecutionTask}s since the last {@link PartialExecution}, in milliseconds.
+     */
+    private long pendingMillis = 0L;
+
     public SparkExecutor(SparkPlatform platform, Job job) {
         super(job);
         this.platform = platform;
@@ -135,14 +140,18 @@ public class SparkExecutor extends PushExecutorTemplate {
         this.job.reportProgress(task.getOperator().getName(), 100);
 
         // Check how much we executed.
-        PartialExecution partialExecution = this.createPartialExecution(executionLineageNodes, executionDuration);
+        PartialExecution partialExecution = this.createPartialExecution(
+                executionLineageNodes, this.pendingMillis + executionDuration
+        );
+        // Some lazy operators already run Spark jobs, e.g., to sample sort keys. Attribute them to the next action.
+        this.pendingMillis = partialExecution == null ? this.pendingMillis + executionDuration : 0L;
         if (partialExecution != null && cast(task.getOperator()).containsAction()) {
             if (this.numActions == 0) partialExecution.addInitializedPlatform(SparkPlatform.getInstance());
             this.numActions++;
         }
 
         if (partialExecution == null && executionDuration > 10) {
-            this.logger.warn("Execution of {} took suspiciously long ({}).", task, Formats.formatDuration(executionDuration));
+            this.logger.info("{} already ran for {}, which is added to the next action.", task, Formats.formatDuration(executionDuration));
         }
 
         // Collect any cardinality updates.
