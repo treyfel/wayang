@@ -2213,7 +2213,10 @@ class SpatialFilterDataQuantaBuilder[T](inputDataQuanta: DataQuantaBuilder[_, T]
 
   override protected def build: DataQuanta[T] = {
     val dq = inputDataQuanta.dataQuanta()
-    dq.spatialFilterJava(keySelector, predicateType, filterGeometry, this.columnName)
+    applyTargetPlatforms(
+      dq.spatialFilterJava(keySelector, predicateType, filterGeometry, this.columnName),
+      this.getTargetPlatforms()
+    )
   }
 }
 
