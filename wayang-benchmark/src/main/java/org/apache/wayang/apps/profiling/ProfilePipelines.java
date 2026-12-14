@@ -41,6 +41,7 @@ import org.apache.wayang.core.plan.wayangplan.Operator;
 import org.apache.wayang.core.plan.wayangplan.WayangPlan;
 import org.apache.wayang.core.platform.Platform;
 import org.apache.wayang.core.types.DataSetType;
+import org.apache.wayang.core.util.ReflectionUtils;
 import org.apache.wayang.java.Java;
 import org.apache.wayang.postgres.Postgres;
 import org.apache.wayang.postgres.operators.PostgresTableSource;
@@ -91,7 +92,8 @@ public class ProfilePipelines {
         final LocalCallbackSink<Long> sink = LocalCallbackSink.createCollectingSink(result, Long.class);
         count.connectTo(0, sink, 0);
 
-        wayangContext.execute("Benchmark profile " + plan + " " + platform, new WayangPlan(sink));
+        wayangContext.execute("Benchmark profile " + plan + " " + platform, new WayangPlan(sink),
+                ReflectionUtils.getDeclaringJar(ProfilePipelines.class));
 
         System.out.println("Profile Pipelines Result Size: " + result);
     }
