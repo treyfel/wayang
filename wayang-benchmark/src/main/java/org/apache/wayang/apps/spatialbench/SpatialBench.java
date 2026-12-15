@@ -39,6 +39,7 @@ import org.apache.wayang.postgres.operators.PostgresTableSource;
 import org.apache.wayang.spark.Spark;
 import org.apache.wayang.spatial.Spatial;
 import org.apache.wayang.spatial.data.WayangGeometry;
+import org.locationtech.jts.geom.Geometry;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -200,7 +201,9 @@ final class SpatialBench {
     private JavaPlanBuilder newPlan(String step) {
         return new JavaPlanBuilder(this.wayangContext)
                 .withJobName("SpatialBench " + this.query + " " + step)
-                .withUdfJarOf(SpatialBench.class);
+                .withUdfJarOf(SpatialBench.class)
+                .withUdfJarOf(WayangGeometry.class)
+                .withUdfJarOf(Geometry.class);
     }
 
     private DataQuantaBuilder<?, Record> filtered(DataQuantaBuilder<?, Record> rows, Side side, String[] columns) {
